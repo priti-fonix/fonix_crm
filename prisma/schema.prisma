@@ -52,3 +52,20 @@ model User {
 
   @@map("users")
 }
+
+model Task {
+  id              Int         @id @default(autoincrement())
+  title           String      @db.VarChar(255)
+  description     String?     @db.Text
+  status          String      @default("pending") @db.VarChar(50)
+  priority        String      @default("medium") @db.VarChar(20)
+  due_date        DateTime?
+  assigned_to     Int?
+  created_by      Int
+  completed_at    DateTime?
+  created_at      DateTime    @default(now())
+  updated_at      DateTime    @updatedAt
+  deleted         Int         @default(0)
+
+  @@map("tasks")
+}
