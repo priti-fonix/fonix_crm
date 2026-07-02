@@ -1,4 +1,4 @@
-const { Response } = require('../utils/response');
+git push -u origin mainconst { Response } = require('../utils/response');
 const { Prisma } = require('@prisma/client');
 
 const errorHandler = (err, req, res, next) => {
@@ -17,17 +17,6 @@ const errorHandler = (err, req, res, next) => {
 
   if (err instanceof Prisma.PrismaClientValidationError) {
     return Response.error(res, 'Validation Error', 400, [err.message]);
-  }
-
-  // Fallback compatibility for any remaining Sequelize error names
-  if (err.name === 'SequelizeValidationError') {
-    const messages = err.errors ? err.errors.map(e => e.message) : [err.message];
-    return Response.error(res, 'Validation Error', 400, messages);
-  }
-
-  if (err.name === 'SequelizeUniqueConstraintError') {
-    const messages = err.errors ? err.errors.map(e => `${e.path} must be unique`) : [err.message];
-    return Response.error(res, 'Unique Constraint Violation', 400, messages);
   }
 
   return Response.error(res, err.message || 'Internal Server Error', err.statusCode || 500);
