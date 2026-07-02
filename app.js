@@ -1,9 +1,9 @@
 const express = require('express');
 const cors = require('cors');
 const morgan = require('morgan');
-const routes = require('./routes');
-const errorHandler = require('./middlewares/error.middleware');
-const { Response } = require('./utils/response');
+const routes = require('./src/routes');
+const errorHandler = require('./src/middlewares/error.middleware');
+const { Response } = require('./src/utils/response');
 
 const app = express();
 

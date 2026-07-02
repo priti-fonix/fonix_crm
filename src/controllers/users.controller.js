@@ -1,5 +1,6 @@
 const prisma = require('../config/prisma');
 const { Response } = require('../utils/response');
+const { createUserSchema, updateUserSchema } = require('../validations/validationSchemas');
 
 // @desc    Get all users
 // @route   GET /api/v1/users
@@ -65,7 +66,10 @@ const getById = async (req, res) => {
 // @access  Private
 const create = async (req, res) => {
   try {
-    const { first_name, last_name, email, password, user_type, phone, job_title } = req.body;
+    // Validate request body
+    const validatedData = createUserSchema.parse(req.body);
+    
+    const { first_name, last_name, email, password, user_type, phone, job_title } = validatedData;
 
     const user = await prisma.user.create({
       data: {
@@ -105,7 +109,11 @@ const create = async (req, res) => {
 const update = async (req, res) => {
   try {
     const { id } = req.params;
-    const { first_name, last_name, email, phone, job_title, address } = req.body;
+    
+    // Validate request body (only update provided fields)
+    const validatedData = updateUserSchema.parse(req.body);
+    
+    const { first_name, last_name, email, phone, job_title, address } = validatedData;
 
     const user = await prisma.user.update({
       where: { id: parseInt(id) },

@@ -4,8 +4,8 @@ generator client {
 
 datasource db {
   provider = "postgresql"
-  url      = env("DATABASE_URL")
 }
+
 enum UserType {
   staff
   client
@@ -46,7 +46,7 @@ model User {
   phone                       String?     @db.VarChar(20)
   alternative_phone           String?     @db.VarChar(20)
   dob                         DateTime?   @db.Date
-  created_at                  DateTime?
+  created_at                  DateTime    @default(now())
   last_online                 DateTime?
   deleted                     Int         @default(0)
 

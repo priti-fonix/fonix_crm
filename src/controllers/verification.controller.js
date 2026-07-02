@@ -6,7 +6,7 @@ const { Response } = require('../utils/response');
 // @access  Public
 const verifyEmail = async (req, res) => {
   try {
-    const { email, verification_code } = req.body;
+    const { email} = req.body;
 
     // For now, we'll do a simple email check - you can extend this with actual verification codes
     const user = await prisma.user.findFirst({
