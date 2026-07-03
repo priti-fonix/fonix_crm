@@ -5,6 +5,15 @@ const routes = require('./src/routes');
 const errorHandler = require('./src/middlewares/error.middleware');
 const { Response } = require('./src/utils/response');
 
+// Swagger documentation setup (optional - only if swagger-jsdoc is installed)
+let swaggerUi, swaggerSpecs;
+try {
+  swaggerUi = require('swagger-ui-express');
+  swaggerSpecs = require('./src/config/swagger');
+} catch (e) {
+  // swagger-ui-express not installed, skip swagger setup
+}
+
 const app = express();
 
 // Request logger
@@ -27,6 +36,16 @@ app.use(express.urlencoded({ extended: true }));
 app.get('/health', (req, res) => {
   return Response.success(res, { uptime: process.uptime() }, 'Server is healthy');
 });
+
+// Swagger UI (only if swagger-ui-express is available)
+if (swaggerUi && swaggerSpecs) {
+  app.use('/api-docs', swaggerUi.serve);
+  app.get('/api-docs', swaggerUi.setup(swaggerSpecs, {
+    swaggerOptions: {
+      persistAuthorization: true,
+    },
+  }));
+}
 
 // API Routes mounting
 app.use('/api/v1', routes);

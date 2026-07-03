@@ -161,7 +161,11 @@ const createTask = async (req, res) => {
       const isAdmin = req.user.is_admin;
       const isProjectMember = await prisma.projectAssignment.findFirst({
         where: {
-          project_id: validatedData.project_id,
+          project: {
+  connect: {
+    id: validatedData.project_id
+  }
+},
           user_id: req.user.id,
           deleted: 0
         }
@@ -174,10 +178,18 @@ const createTask = async (req, res) => {
 
     const task = await prisma.task.create({
       data: {
-        ...validatedData,
-        project_id: validatedData.project_id || null,
-        created_by: req.user.id,
+        title: validatedData.title,
+        description: validatedData.description || null,
+        status: validatedData.status || 'pending',
+        priority: validatedData.priority || 'medium',
         due_date: validatedData.due_date ? new Date(validatedData.due_date) : null,
+        project: {
+  connect: {
+    id: validatedData.project_id
+  }
+} ? validatedData.project_id :null ,
+        assigned_to: validatedData.assigned_to || null,
+        created_by: req.user.id,
       },
       select: {
         id: true,

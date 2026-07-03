@@ -278,7 +278,101 @@ Base URL: /api/v1 (Based on controllers' typical base path mapping)
    - Note: Performs soft delete
 
 3. Get All Users Assigned to Project
+    - Method: GET
+    - Endpoint: /api/v1/projects/:id/assignments
+    - Access: Admin only
+    - Payload: None
+--- PROJECT TASKS ---
+* Note: All endpoints require Authentication token (Bearer Token)
+* Note: Only users assigned to the project (or admin) can access these endpoints
+
+1. Get All Tasks for a Project
    - Method: GET
-   - Endpoint: /api/v1/projects/:id/assignments
-   - Access: Admin only
+   - Endpoint: /api/v1/projects/:projectId/tasks
+   - Access: Project members only
+   - Query Parameters (Optional): status, priority, assigned_to
    - Payload: None
+
+2. Get Task By ID within Project
+   - Method: GET
+   - Endpoint: /api/v1/projects/:projectId/tasks/:taskId
+   - Access: Project members only
+   - Payload: None
+
+3. Create Task within Project
+   - Method: POST
+   - Endpoint: /api/v1/projects/:projectId/tasks
+   - Access: Project members only
+   - Payload:
+      {
+        "title": "New Task Title",
+        "description": "Task description here",
+        "status": "pending",  // optional, enum: 'pending', 'in_progress', 'completed', 'cancelled'
+        "priority": "medium", // optional, enum: 'low', 'medium', 'high', 'critical'
+        "due_date": "2024-12-31T23:59:59.000Z", // optional (ISO 8601 datetime string)
+        "assigned_to": 1, // optional (positive integer ID - must be project member)
+        "collaborator_ids": [2, 3] // optional (array of user IDs - must be project members)
+      }
+   - Note: When providing collaborator_ids, all users must be assigned to the project
+
+4. Update Task within Project
+   - Method: PUT
+   - Endpoint: /api/v1/projects/:projectId/tasks/:taskId
+   - Access: Project members only (task creator, assignee, or project member)
+   - Payload:
+      {
+        "title": "Updated Task Title",
+        "description": "Updated description",
+        "status": "in_progress",
+        "priority": "high",
+        "due_date": "2024-12-31T23:59:59.000Z",
+        "assigned_to": 2,
+        "collaborator_ids": [3, 4] // optional - replaces existing collaborators
+      }
+
+5. Update Task Status within Project
+   - Method: PATCH
+   - Endpoint: /api/v1/projects/:projectId/tasks/:taskId/status
+   - Access: Project members only
+   - Payload:
+      {
+        "status": "completed" // required, enum: 'pending', 'in_progress', 'completed', 'cancelled'
+      }
+
+6. Delete Task within Project
+   - Method: DELETE
+   - Endpoint: /api/v1/projects/:projectId/tasks/:taskId
+   - Access: Project members only
+   - Payload: None
+   - Note: Performs soft delete
+
+7. Add Collaborators to Task within Project
+   - Method: POST
+   - Endpoint: /api/v1/projects/:projectId/tasks/:taskId/collaborators
+   - Access: Project members only
+   - Payload (add single collaborator):
+      {
+        "user_ids": [2]
+      }
+   - Payload (add multiple collaborators):
+      {
+        "user_ids": [2, 3, 4]
+      }
+   - Note: All users must be assigned to the project
+
+8. Remove Collaborators from Task within Project
+   - Method: DELETE
+   - Endpoint: /api/v1/projects/:projectId/tasks/:taskId/collaborators
+   - Access: Project members only
+   - Payload:
+      {
+        "user_ids": [2, 3]
+      }
+
+9. Get All Collaborators of Task within Project
+   - Method: GET
+   - Endpoint: /api/v1/projects/:projectId/tasks/:taskId/collaborators
+   - Access: Project members only
+   - Payload: None
+   - Response includes: user_id, user details (first_name, last_name, email, user_type)
+
