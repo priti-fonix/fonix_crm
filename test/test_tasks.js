@@ -1,8 +1,12 @@
+/**
+ * test_tasks.js
+ * Updated to use access_token from login response (previously: token)
+ */
 const http = require('http');
 
 console.log('=== Testing Task APIs ===\n');
 
-// First, login to get a token
+// Login to get tokens
 const loginData = JSON.stringify({
   email: "jane.smith@example.com",
   password: "Strong@123"
@@ -23,11 +27,12 @@ const loginReq = http.request({
   loginRes.on('end', () => {
     const loginResponse = JSON.parse(loginBody);
     console.log('Login Status:', loginRes.statusCode);
-    
-    if (loginResponse.success && loginResponse.data.token) {
-      const token = loginResponse.data.token;
-      console.log('Got token successfully\n');
-      
+
+    if (loginResponse.success && loginResponse.data.access_token) {
+      // Use access_token (not token)
+      const token = loginResponse.data.access_token;
+      console.log('Got access_token successfully\n');
+
       // Test 1: Create a new task
       console.log('=== Test 1: Create Task ===');
       const taskData = JSON.stringify({
@@ -36,7 +41,7 @@ const loginReq = http.request({
         priority: "high",
         status: "pending"
       });
-      
+
       const createReq = http.request({
         hostname: 'localhost',
         port: 5000,
@@ -54,10 +59,10 @@ const loginReq = http.request({
           console.log('Status:', createRes.statusCode);
           const createResponse = JSON.parse(createBody);
           console.log('Body:', JSON.stringify(createResponse, null, 2));
-          
+
           if (createResponse.success && createResponse.data && createResponse.data.id) {
             const taskId = createResponse.data.id;
-            
+
             // Test 2: Get all tasks
             console.log('\n=== Test 2: Get All Tasks ===');
             const getReq = http.request({
@@ -65,9 +70,7 @@ const loginReq = http.request({
               port: 5000,
               path: '/api/v1/tasks',
               method: 'GET',
-              headers: {
-                'Authorization': `Bearer ${token}`
-              }
+              headers: { 'Authorization': `Bearer ${token}` }
             }, (getRes) => {
               let getBody = '';
               getRes.on('data', chunk => getBody += chunk);
@@ -75,7 +78,7 @@ const loginReq = http.request({
                 console.log('Status:', getRes.statusCode);
                 const getResponse = JSON.parse(getBody);
                 console.log('Total tasks:', getResponse.data ? getResponse.data.length : 0);
-                
+
                 // Test 3: Update task status
                 console.log('\n=== Test 3: Update Task Status ===');
                 const statusData = JSON.stringify({ status: 'in_progress' });
@@ -112,7 +115,8 @@ const loginReq = http.request({
       createReq.write(taskData);
       createReq.end();
     } else {
-      console.log('Login failed');
+      console.log('Login failed - check credentials and that the server is running');
+      console.log('Response:', JSON.stringify(loginResponse, null, 2));
     }
   });
 });

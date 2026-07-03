@@ -6,4 +6,8 @@ const controller = require('../controllers/auth.controller');
 router.post('/signup', controller.signup);
 router.post('/login', controller.login);
 
-module.exports = router;
+// Token management (public — token is passed in body)
+router.post('/refresh', controller.refresh);
+router.post('/logout', controller.logout);
+
+module.exports = router;

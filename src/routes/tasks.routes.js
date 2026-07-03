@@ -3,25 +3,22 @@ const router = express.Router();
 const controller = require('../controllers/tasks.controller');
 const { authenticateToken, authorizeRoles } = require('../middlewares/auth.middleware');
 
-// All routes require authentication
 router.use(authenticateToken);
 
-// Get all tasks - Admin and Staff only
-router.get('/', authorizeRoles('staff', 'lead'), controller.getAllTasks);
+router.get('/', controller.getAllTasks);
 
-// Get task by ID - all authenticated users
 router.get('/:id', controller.getTaskById);
 
-// Create task - Admin and Staff only
-router.post('/', authorizeRoles('admin', 'staff'), controller.createTask);
 
-// Update task - all authenticated users (creator or admin)
+router.post('/', controller.createTask);
+
+
 router.put('/:id', controller.updateTask);
 
-// Update task status - all authenticated users
+
 router.patch('/:id/status', controller.updateTaskStatus);
 
-// Delete task - Admin and Creator only
-router.delete('/:id', controller.delete);
+
+router.delete('/:id', controller.deleteTask);
 
 module.exports = router;

@@ -12,8 +12,8 @@ app.use(morgan('dev'));
 
 // CORS configuration
 app.use(cors({
-  origin: '*', // Allow all origins for local testing, restrict in prod
-  methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
+  origin: ['https://lzc707w4-5173.inc1.devtunnels.ms','http://localhost:5173'],
+  methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS', 'PATCH'],
   allowedHeaders: ['Content-Type', 'Authorization']
 }));
 

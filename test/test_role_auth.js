@@ -23,8 +23,8 @@ const loginReq = http.request({
     const loginResponse = JSON.parse(loginBody);
     console.log('Login Status:', loginRes.statusCode);
     
-    if (loginResponse.success && loginResponse.data.token) {
-      const token = loginResponse.data.token;
+    if (loginResponse.success && loginResponse.data.access_token) {
+      const token = loginResponse.data.access_token;
       console.log('Got token successfully\n');
       
       // Test 1: Access protected route without token

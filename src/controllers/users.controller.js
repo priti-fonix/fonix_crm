@@ -1,3 +1,4 @@
+const bcrypt = require('bcryptjs');
 const prisma = require('../config/prisma');
 const { Response } = require('../utils/response');
 const { createUserSchema, updateUserSchema } = require('../validations/validationSchemas');
@@ -71,12 +72,19 @@ const create = async (req, res) => {
     
     const { first_name, last_name, email, password, user_type, phone, job_title } = validatedData;
 
+    // Hash the password before storing (security fix)
+    let hashedPassword;
+    if (password) {
+      const salt = await bcrypt.genSalt(10);
+      hashedPassword = await bcrypt.hash(password, salt);
+    }
+
     const user = await prisma.user.create({
       data: {
         first_name,
         last_name,
         email,
-        ...(password && { password }), // Optional password hash should be done before
+        ...(hashedPassword && { password: hashedPassword }),
         user_type: user_type || 'client',
         phone,
         job_title: job_title || 'Untitled'

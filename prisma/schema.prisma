@@ -24,31 +24,33 @@ enum Gender {
 }
 
 model User {
-  id                          Int         @id @default(autoincrement())
-  first_name                  String      @db.VarChar(50)
-  last_name                   String      @db.VarChar(50)
-  user_type                   UserType    @default(client)
-  is_admin                    Boolean     @default(false)
-  role_id                     Int         @default(0)
-  email                       String      @db.VarChar(255)
-  password                    String?     @db.VarChar(255)
-  image                       String?     @db.Text
-  status                      UserStatus  @default(active)
+  id                          Int             @id @default(autoincrement())
+  first_name                  String          @db.VarChar(50)
+  last_name                   String          @db.VarChar(50)
+  user_type                   UserType        @default(client)
+  is_admin                    Boolean         @default(false)
+  role_id                     Int             @default(0)
+  email                       String          @db.VarChar(255)
+  password                    String?         @db.VarChar(255)
+  image                       String?         @db.Text
+  status                      UserStatus      @default(active)
   message_checked_at          DateTime?
 
   notification_checked_at     DateTime?
-  is_primary_contact          Boolean     @default(false)
-  job_title                   String      @default("Untitled") @db.VarChar(100)
-  disable_login               Boolean     @default(false)
-  note                        String?     @db.Text
-  address                     String?     @db.Text
-  alternative_address         String?     @db.Text
-  phone                       String?     @db.VarChar(20)
-  alternative_phone           String?     @db.VarChar(20)
-  dob                         DateTime?   @db.Date
-  created_at                  DateTime    @default(now())
+  is_primary_contact          Boolean         @default(false)
+  job_title                   String          @default("Untitled") @db.VarChar(100)
+  disable_login               Boolean         @default(false)
+  note                        String?         @db.Text
+  address                     String?         @db.Text
+  alternative_address         String?         @db.Text
+  phone                       String?         @db.VarChar(20)
+  alternative_phone           String?         @db.VarChar(20)
+  dob                         DateTime?       @db.Date
+  created_at                  DateTime        @default(now())
   last_online                 DateTime?
-  deleted                     Int         @default(0)
+  deleted                     Int             @default(0)
+
+  refresh_tokens              RefreshToken[]
 
   @@map("users")
 }
@@ -68,4 +70,16 @@ model Task {
   deleted         Int         @default(0)
 
   @@map("tasks")
+}
+
+model RefreshToken {
+  id          Int      @id @default(autoincrement())
+  token_hash  String   @db.Text
+  user_id     Int
+  user        User     @relation(fields: [user_id], references: [id], onDelete: Cascade)
+  expires_at  DateTime
+  created_at  DateTime @default(now())
+  revoked     Boolean  @default(false)
+
+  @@map("refresh_tokens")
 }

@@ -2,7 +2,7 @@ const { z } = require('zod');
 
 // Task statuses and priorities
 const statusEnum = z.enum(['pending', 'in_progress', 'completed', 'cancelled']);
-const priorityEnum = z.enum(['low', 'medium', 'high', 'urgent']);
+const priorityEnum = z.enum(['low', 'medium', 'high', 'critical']);
 
 // Create task schema
 const createTaskSchema = z.object({

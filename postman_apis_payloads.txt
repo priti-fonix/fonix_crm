@@ -1,0 +1,192 @@
+Base URL: /api/v1 (Based on controllers' typical base path mapping)
+
+--- AUTHENTICATION ---
+
+1. Signup
+   - Method: POST
+   - Endpoint: /api/v1/auth/signup
+   - Access: Public
+   - Payload:
+     {
+       "first_name": "John",
+       "last_name": "Doe",
+       "email": "john.doe@example.com",
+       "password": "Password1!",
+       "confirm_password": "Password1!",
+       "phone": "1234567890", // optional
+       "job_title": "Manager", // optional, default "Untitled"
+       "address": "123 Main St", // optional
+       "user_type": "staff", // optional, enum: 'staff', 'client', 'lead', default "client"
+       "is_admin": false, // optional, default false
+       "role_id": 0 // optional, default 0
+     }
+
+2. Login
+   - Method: POST
+   - Endpoint: /api/v1/auth/login
+   - Access: Public
+   - Payload:
+     {
+       "email": "john.doe@example.com",
+       "password": "Password1!"
+     }
+
+3. Refresh Token
+   - Method: POST
+   - Endpoint: /api/v1/auth/refresh
+   - Access: Public
+   - Payload:
+     {
+       "refresh_token": "your_refresh_token_here"
+     }
+
+4. Logout
+   - Method: POST
+   - Endpoint: /api/v1/auth/logout
+   - Access: Public
+   - Payload:
+     {
+       "refresh_token": "your_refresh_token_here"
+     }
+
+--- USERS ---
+* Note: All endpoints require Authentication token (Bearer Token)
+* Note: Roles are required for some endpoints ('admin', 'lead').
+
+1. Get All Users
+   - Method: GET
+   - Endpoint: /api/v1/users
+   - Access: Admin only
+   - Payload: None
+
+2. Get User By ID
+   - Method: GET
+   - Endpoint: /api/v1/users/:id
+   - Access: All authenticated users
+   - Payload: None
+
+3. Create User
+   - Method: POST
+   - Endpoint: /api/v1/users
+   - Access: Admin and Lead only
+   - Payload:
+      {
+        "first_name": "Jane",
+        "last_name": "Doe",
+        "email": "jane.doe@example.com",
+        "password": "Password1!", // optional
+        "phone": "0987654321", // optional
+        "job_title": "Developer", // optional
+        "user_type": "client" // optional, enum: 'staff', 'client', 'lead'
+      }
+
+4. Update User
+   - Method: PUT
+   - Endpoint: /api/v1/users/:id
+   - Access: All authenticated users (can update themselves) or admin
+   - Payload:
+      {
+        "first_name": "Jane Updated", // optional
+        "last_name": "Doe", // optional
+        "email": "jane.updated@example.com", // optional
+        "phone": "1112223333", // optional
+        "job_title": "Senior Developer", // optional
+        "address": "789 New St" // optional
+      }
+
+5. Delete User
+   - Method: DELETE
+   - Endpoint: /api/v1/users/:id
+   - Access: Admin and Lead only
+   - Payload: None
+
+--- TASKS ---
+* Note: All endpoints require Authentication token (Bearer Token)
+
+1. Get All Tasks
+   - Method: GET
+   - Endpoint: /api/v1/tasks
+   - Access: Admin, Staff (If not admin, returns only tasks created by or assigned to the user)
+   - Query Parameters (Optional): status, priority, assigned_to
+   - Payload: None
+
+2. Get Task By ID
+   - Method: GET
+   - Endpoint: /api/v1/tasks/:id
+   - Access: Authenticated users
+   - Payload: None
+
+3. Create Task
+   - Method: POST
+   - Endpoint: /api/v1/tasks
+   - Access: Admin, Staff
+   - Payload:
+     {
+       "title": "New Task Title",
+       "description": "Task description here", // optional
+       "status": "pending", // optional, enum: 'pending', 'in_progress', 'completed', 'cancelled'
+       "priority": "medium", // optional, enum: 'low', 'medium', 'high', 'critical'
+       "due_date": "2024-12-31T23:59:59.000Z", // optional (ISO 8601 datetime string)
+       "assigned_to": 1 // optional (positive integer ID)
+     }
+
+4. Update Task
+   - Method: PUT
+   - Endpoint: /api/v1/tasks/:id
+   - Access: Admin, Staff, Assigned User, or Creator
+   - Payload:
+     {
+       "title": "Updated Task Title", // optional
+       "description": "Updated description", // optional
+       "status": "in_progress", // optional
+       "priority": "high", // optional
+       "due_date": "2024-12-31T23:59:59.000Z", // optional
+       "assigned_to": 2 // optional
+     }
+
+5. Update Task Status
+   - Method: PATCH
+   - Endpoint: /api/v1/tasks/:id/status
+   - Access: Admin, Assigned User, or Creator
+   - Payload:
+     {
+       "status": "completed" // required, enum: 'pending', 'in_progress', 'completed', 'cancelled'
+     }
+
+6. Delete Task
+   - Method: DELETE
+   - Endpoint: /api/v1/tasks/:id
+   - Access: Admin, Creator, or Assigned User
+   - Payload: None
+
+--- VERIFICATION ---
+
+1. Verify Email
+   - Method: POST
+   - Endpoint: /api/v1/verification/verify-email
+   - Access: Public
+   - Payload:
+     {
+       "email": "test@example.com"
+     }
+
+2. Resend Verification
+   - Method: POST
+   - Endpoint: /api/v1/verification/resend
+   - Access: Public
+   - Payload: 
+     {
+       "email": "test@example.com"
+     }
+
+3. Verify Email (Testing Endpoint)
+   - Method: GET
+   - Endpoint: /api/v1/verification/verify-email
+   - Access: Public
+   - Payload: None
+
+4. Resend Verification (Testing Endpoint)
+   - Method: GET
+   - Endpoint: /api/v1/verification/resend
+   - Access: Public
+   - Payload: None
