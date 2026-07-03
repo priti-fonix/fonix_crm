@@ -1,12 +1,24 @@
 const express = require('express');
 const router = express.Router();
 const controller = require('../controllers/users.controller');
-const { authenticateToken } = require('../middlewares/auth.middleware');
+const { authenticateToken, authorizeRoles } = require('../middlewares/auth.middleware');
 
-router.get('/', authenticateToken, controller.getAll);
-router.get('/:id', authenticateToken, controller.getById);
-router.post('/', authenticateToken, controller.create);
-router.put('/:id', authenticateToken, controller.update);
-router.delete('/:id', authenticateToken, controller.delete);
+// All routes require authentication
+router.use(authenticateToken);
+
+// Get all users - admin only
+router.get('/', authorizeRoles(), controller.getAll);
+
+// Get user by ID - all authenticated users
+router.get('/:id', controller.getById);
+
+// Create user - staff and admin only
+router.post('/', authorizeRoles('admin', 'lead'), controller.create);
+
+// Update user - all authenticated users (can update themselves) or admin
+router.put('/:id', controller.update);
+
+// Delete user - admin only
+router.delete('/:id', authorizeRoles('admin', 'lead'), controller.delete);
 
 module.exports = router;

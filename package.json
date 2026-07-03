@@ -2,11 +2,11 @@
   "name": "fonixcrm-backend",
   "version": "1.0.0",
   "description": "Production-grade Node.js backend for FonixCRM with PostgreSQL and Prisma ORM",
-  "main": "src/server.js",
+  "main": "server.js",
   "scripts": {
-    "start": "node src/server.js",
-    "dev": "nodemon src/server.js",
-    "seed": "node src/seed.js"
+    "start": "node server.js",
+    "dev": "nodemon server.js",
+    "start:dev": "npm run dev"
   },
   "dependencies": {
     "@prisma/adapter-pg": "^7.8.0",
@@ -17,10 +17,12 @@
     "express": "^4.19.2",
     "jsonwebtoken": "^9.0.2",
     "morgan": "^1.10.0",
-    "pg": "^8.11.5"
+    "pg": "^8.11.5",
+    "zod": "^4.4.3"
   },
   "devDependencies": {
-    "nodemon": "^3.1.0"
+    "nodemon": "^3.1.0",
+    "prisma": "^7.8.0"
   },
   "author": "",
   "license": "ISC"

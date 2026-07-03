@@ -4,8 +4,8 @@ generator client {
 
 datasource db {
   provider = "postgresql"
-  url      = env("DATABASE_URL")
 }
+
 enum UserType {
   staff
   client
@@ -24,31 +24,130 @@ enum Gender {
 }
 
 model User {
-  id                          Int         @id @default(autoincrement())
-  first_name                  String      @db.VarChar(50)
-  last_name                   String      @db.VarChar(50)
-  user_type                   UserType    @default(client)
-  is_admin                    Boolean     @default(false)
-  role_id                     Int         @default(0)
-  email                       String      @db.VarChar(255)
-  password                    String?     @db.VarChar(255)
-  image                       String?     @db.Text
-  status                      UserStatus  @default(active)
+  id                          Int             @id @default(autoincrement())
+  first_name                  String          @db.VarChar(50)
+  last_name                   String          @db.VarChar(50)
+  user_type                   UserType        @default(client)
+  is_admin                    Boolean         @default(false)
+  role_id                     Int             @default(0)
+  email                       String          @db.VarChar(255)
+  password                    String?         @db.VarChar(255)
+  image                       String?         @db.Text
+  status                      UserStatus      @default(active)
   message_checked_at          DateTime?
 
   notification_checked_at     DateTime?
-  is_primary_contact          Boolean     @default(false)
-  job_title                   String      @default("Untitled") @db.VarChar(100)
-  disable_login               Boolean     @default(false)
-  note                        String?     @db.Text
-  address                     String?     @db.Text
-  alternative_address         String?     @db.Text
-  phone                       String?     @db.VarChar(20)
-  alternative_phone           String?     @db.VarChar(20)
-  dob                         DateTime?   @db.Date
-  created_at                  DateTime?
+  is_primary_contact          Boolean         @default(false)
+  job_title                   String          @default("Untitled") @db.VarChar(100)
+  disable_login               Boolean         @default(false)
+  note                        String?         @db.Text
+  address                     String?         @db.Text
+  alternative_address         String?         @db.Text
+  phone                       String?         @db.VarChar(20)
+  alternative_phone           String?         @db.VarChar(20)
+  dob                         DateTime?       @db.Date
+  created_at                  DateTime        @default(now())
   last_online                 DateTime?
-  deleted                     Int         @default(0)
+  deleted                     Int             @default(0)
+
+  refresh_tokens              RefreshToken[]
 
   @@map("users")
+}
+
+model Task {
+  id              Int         @id @default(autoincrement())
+  project_id      Int?
+  project         Project?    @relation(fields: [project_id], references: [id])
+  title           String      @db.VarChar(255)
+  description     String?     @db.Text
+  status          String      @default("pending") @db.VarChar(50)
+  priority        String      @default("medium") @db.VarChar(20)
+  due_date        DateTime?
+  assigned_to     Int?
+  created_by      Int
+  completed_at    DateTime?
+  created_at      DateTime    @default(now())
+  updated_at      DateTime    @updatedAt
+  deleted         Int         @default(0)
+
+  collaborators   TaskCollaborator[]
+
+  @@map("tasks")
+}
+
+model TaskCollaborator {
+  id          Int      @id @default(autoincrement())
+  task_id     Int
+  task        Task     @relation(fields: [task_id], references: [id], onDelete: Cascade)
+  user_id     Int
+  added_at    DateTime @default(now())
+  created_at  DateTime @default(now())
+  deleted     Int      @default(0)
+
+  @@unique([task_id, user_id])
+  @@map("task_collaborators")
+}
+
+model RefreshToken {
+  id          Int      @id @default(autoincrement())
+  token_hash  String   @db.Text
+  user_id     Int
+  user        User     @relation(fields: [user_id], references: [id], onDelete: Cascade)
+  expires_at  DateTime
+  created_at  DateTime @default(now())
+  revoked     Boolean  @default(false)
+
+  @@map("refresh_tokens")
+}
+
+enum ProjectType {
+  project
+  training
+}
+
+enum ProjectStatus {
+  open
+  completed
+}
+
+enum ProjectProgress {
+  zero
+  twenty_five
+  fifty
+  seventy_five
+  hundred
+}
+
+model Project {
+  id           Int             @id @default(autoincrement())
+  title        String          @db.VarChar(255)
+  type         ProjectType     @default(project)
+  client_name  String?         @db.VarChar(255)
+  start_date   DateTime?       @db.Date
+  deadline     DateTime?       @db.Date
+  progress     ProjectProgress @default(zero)
+  status       ProjectStatus   @default(open)
+  created_by   Int
+  created_at   DateTime        @default(now())
+  updated_at   DateTime        @updatedAt
+  deleted      Int             @default(0)
+
+  assignments  ProjectAssignment[]
+  tasks        Task[]
+
+  @@map("projects")
+}
+
+model ProjectAssignment {
+  id         Int      @id @default(autoincrement())
+  project_id Int
+  project    Project  @relation(fields: [project_id], references: [id], onDelete: Cascade)
+  user_id    Int
+  assigned_at DateTime @default(now())
+  created_at  DateTime @default(now())
+  deleted     Int      @default(0)
+
+  @@unique([project_id, user_id])
+  @@map("project_assignments")
 }

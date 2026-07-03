@@ -1,5 +1,7 @@
+const bcrypt = require('bcryptjs');
 const prisma = require('../config/prisma');
 const { Response } = require('../utils/response');
+const { createUserSchema, updateUserSchema } = require('../validations/validationSchemas');
 
 // @desc    Get all users
 // @route   GET /api/v1/users
@@ -65,14 +67,24 @@ const getById = async (req, res) => {
 // @access  Private
 const create = async (req, res) => {
   try {
-    const { first_name, last_name, email, password, user_type, phone, job_title } = req.body;
+    // Validate request body
+    const validatedData = createUserSchema.parse(req.body);
+    
+    const { first_name, last_name, email, password, user_type, phone, job_title } = validatedData;
+
+    // Hash the password before storing (security fix)
+    let hashedPassword;
+    if (password) {
+      const salt = await bcrypt.genSalt(10);
+      hashedPassword = await bcrypt.hash(password, salt);
+    }
 
     const user = await prisma.user.create({
       data: {
         first_name,
         last_name,
         email,
-        ...(password && { password }), // Optional password hash should be done before
+        ...(hashedPassword && { password: hashedPassword }),
         user_type: user_type || 'client',
         phone,
         job_title: job_title || 'Untitled'
@@ -105,7 +117,11 @@ const create = async (req, res) => {
 const update = async (req, res) => {
   try {
     const { id } = req.params;
-    const { first_name, last_name, email, phone, job_title, address } = req.body;
+    
+    // Validate request body (only update provided fields)
+    const validatedData = updateUserSchema.parse(req.body);
+    
+    const { first_name, last_name, email, phone, job_title, address } = validatedData;
 
     const user = await prisma.user.update({
       where: { id: parseInt(id) },
