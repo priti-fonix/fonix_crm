@@ -85,12 +85,19 @@ const signup = async (req, res) => {
     const { raw: refresh_token, hash: tokenHash } = generateRefreshToken();
     await storeRefreshToken(user.id, tokenHash);
 
-    return Response.success(res, { user, access_token, refresh_token },
+    res.cookie('refresh_token', refresh_token, {
+      httpOnly: true,
+      secure: process.env.NODE_ENV === 'production',
+      sameSite: 'strict',
+      maxAge: REFRESH_TOKEN_EXPIRY_MS
+    });
+
+    return Response.success(res, { user, access_token },
       'Account created successfully', 201);
   } catch (error) {
     console.error('Signup error:', error);
     if (error.name === 'ZodError') {
-      const errors = error.errors.map(err => ({ field: err.path.join('.'), message: err.message }));
+      const errors = error.errors.map(err => ({ field:err.message }));
       return Response.error(res, 'Validation failed', 400, errors);
     }
     return Response.error(res, 'Failed to create account', 500, error.message);
@@ -132,7 +139,14 @@ const login = async (req, res) => {
     const { raw: refresh_token, hash: tokenHash } = generateRefreshToken();
     await storeRefreshToken(user.id, tokenHash);
 
-    return Response.success(res, { user: userWithoutPassword, access_token, refresh_token },
+    res.cookie('refresh_token', refresh_token, {
+      httpOnly: true,
+      secure: process.env.NODE_ENV === 'production',
+      sameSite: 'strict',
+      maxAge: REFRESH_TOKEN_EXPIRY_MS
+    });
+
+    return Response.success(res, { user: userWithoutPassword, access_token },
       'Login successful');
   } catch (error) {
     console.error('Login error:', error);
@@ -152,7 +166,9 @@ const login = async (req, res) => {
 // @access  Public
 const refresh = async (req, res) => {
   try {
-    const { refresh_token } = refreshTokenSchema.parse(req.body);
+    const cookies = req.headers.cookie ? Object.fromEntries(req.headers.cookie.split('; ').map(c => c.split('='))) : {};
+    const token_to_validate = cookies.refresh_token || req.body.refresh_token;
+    const { refresh_token } = refreshTokenSchema.parse({ refresh_token: token_to_validate });
 
     const tokenHash = hashToken(refresh_token);
 
@@ -188,7 +204,14 @@ const refresh = async (req, res) => {
     const { raw: new_refresh_token, hash: newHash } = generateRefreshToken();
     await storeRefreshToken(stored.user.id, newHash);
 
-    return Response.success(res, { access_token, refresh_token: new_refresh_token },
+    res.cookie('refresh_token', new_refresh_token, {
+      httpOnly: true,
+      secure: process.env.NODE_ENV === 'production',
+      sameSite: 'strict',
+      maxAge: REFRESH_TOKEN_EXPIRY_MS
+    });
+
+    return Response.success(res, { access_token },
       'Token refreshed successfully');
   } catch (error) {
     console.error('Refresh error:', error);
@@ -205,7 +228,9 @@ const refresh = async (req, res) => {
 // @access  Public
 const logout = async (req, res) => {
   try {
-    const { refresh_token } = refreshTokenSchema.parse(req.body);
+    const cookies = req.headers.cookie ? Object.fromEntries(req.headers.cookie.split('; ').map(c => c.split('='))) : {};
+    const token_to_validate = cookies.refresh_token || req.body.refresh_token;
+    const { refresh_token } = refreshTokenSchema.parse({ refresh_token: token_to_validate });
 
     const tokenHash = hashToken(refresh_token);
 
@@ -219,6 +244,12 @@ const logout = async (req, res) => {
     }
 
     await prisma.refreshToken.update({ where: { id: stored.id }, data: { revoked: true } });
+
+    res.clearCookie('refresh_token', {
+      httpOnly: true,
+      secure: process.env.NODE_ENV === 'production',
+      sameSite: 'strict'
+    });
 
     return Response.success(res, null, 'Logged out successfully');
   } catch (error) {

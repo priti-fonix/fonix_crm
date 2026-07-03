@@ -57,6 +57,8 @@ model User {
 
 model Task {
   id              Int         @id @default(autoincrement())
+  project_id      Int?
+  project         Project?    @relation(fields: [project_id], references: [id])
   title           String      @db.VarChar(255)
   description     String?     @db.Text
   status          String      @default("pending") @db.VarChar(50)
@@ -69,7 +71,22 @@ model Task {
   updated_at      DateTime    @updatedAt
   deleted         Int         @default(0)
 
+  collaborators   TaskCollaborator[]
+
   @@map("tasks")
+}
+
+model TaskCollaborator {
+  id          Int      @id @default(autoincrement())
+  task_id     Int
+  task        Task     @relation(fields: [task_id], references: [id], onDelete: Cascade)
+  user_id     Int
+  added_at    DateTime @default(now())
+  created_at  DateTime @default(now())
+  deleted     Int      @default(0)
+
+  @@unique([task_id, user_id])
+  @@map("task_collaborators")
 }
 
 model RefreshToken {
@@ -82,4 +99,55 @@ model RefreshToken {
   revoked     Boolean  @default(false)
 
   @@map("refresh_tokens")
+}
+
+enum ProjectType {
+  project
+  training
+}
+
+enum ProjectStatus {
+  open
+  completed
+}
+
+enum ProjectProgress {
+  zero
+  twenty_five
+  fifty
+  seventy_five
+  hundred
+}
+
+model Project {
+  id           Int             @id @default(autoincrement())
+  title        String          @db.VarChar(255)
+  type         ProjectType     @default(project)
+  client_name  String?         @db.VarChar(255)
+  start_date   DateTime?       @db.Date
+  deadline     DateTime?       @db.Date
+  progress     ProjectProgress @default(zero)
+  status       ProjectStatus   @default(open)
+  created_by   Int
+  created_at   DateTime        @default(now())
+  updated_at   DateTime        @updatedAt
+  deleted      Int             @default(0)
+
+  assignments  ProjectAssignment[]
+  tasks        Task[]
+
+  @@map("projects")
+}
+
+model ProjectAssignment {
+  id         Int      @id @default(autoincrement())
+  project_id Int
+  project    Project  @relation(fields: [project_id], references: [id], onDelete: Cascade)
+  user_id    Int
+  assigned_at DateTime @default(now())
+  created_at  DateTime @default(now())
+  deleted     Int      @default(0)
+
+  @@unique([project_id, user_id])
+  @@map("project_assignments")
 }

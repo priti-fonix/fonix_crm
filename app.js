@@ -14,7 +14,9 @@ app.use(morgan('dev'));
 app.use(cors({
   origin: ['https://lzc707w4-5173.inc1.devtunnels.ms','http://localhost:5173'],
   methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS', 'PATCH'],
-  allowedHeaders: ['Content-Type', 'Authorization']
+  credentials: true,
+  allowedHeaders: ['Content-Type', 'Authorization', 'x-tunnel-skip-anti-phishing-threshold'],
+  exposedHeaders: ['Set-Cookie']
 }));
 
 // Body parsers

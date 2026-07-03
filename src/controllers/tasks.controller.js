@@ -2,24 +2,73 @@ const prisma = require('../config/prisma');
 const { Response } = require('../utils/response');
 const { createTaskSchema, updateTaskSchema, updateTaskStatusSchema } = require('../validations/taskSchemas');
 
+// Helper function to check if user can access task
+const checkTaskAccess = async (userId, taskId, isAdmin) => {
+  const task = await prisma.task.findFirst({
+    where: { id: taskId, deleted: 0 },
+    select: { id: true, created_by: true, assigned_to: true, project_id: true }
+  });
+
+  if (!task) return { authorized: false, task: null };
+
+  // Admin has full access
+  if (isAdmin) return { authorized: true, task };
+
+  // Check if user is task creator or assignee
+  if (task.created_by === userId || task.assigned_to === userId) {
+    return { authorized: true, task };
+  }
+
+  // Check if user is project member
+  if (task.project_id) {
+    const assignment = await prisma.projectAssignment.findFirst({
+      where: {
+        project_id: task.project_id,
+        user_id: userId,
+        deleted: 0
+      }
+    });
+
+    if (assignment) {
+      return { authorized: true, task };
+    }
+  }
+
+  return { authorized: false, task };
+};
+
 // @desc    Get all tasks
 // @route   GET /api/v1/tasks
-// @access  Private (Admin, Staff)
+// @access  Private (Admin, Staff, Project members)
 const getAllTasks = async (req, res) => {
   try {
-    const { status, priority, assigned_to } = req.query;
+    const { status, priority, assigned_to, project_id } = req.query;
     
     const where = {
       deleted: 0,
       ...(status && { status }),
       ...(priority && { priority }),
       ...(assigned_to && { assigned_to: parseInt(assigned_to) }),
+      ...(project_id && { project_id: parseInt(project_id) }),
     };
 
+    // If not admin, filter by accessible tasks
     if (!req.user.is_admin) {
+      // Get projects user is assigned to
+      const projectAssignments = await prisma.projectAssignment.findMany({
+        where: {
+          user_id: req.user.id,
+          deleted: 0
+        },
+        select: { project_id: true }
+      });
+
+      const projectIds = projectAssignments.map(pa => pa.project_id);
+
       where.OR = [
         { created_by: req.user.id },
-        { assigned_to: req.user.id }
+        { assigned_to: req.user.id },
+        { project_id: { in: projectIds } }
       ];
     }
 
@@ -27,6 +76,7 @@ const getAllTasks = async (req, res) => {
       where,
       select: {
         id: true,
+        project_id: true,
         title: true,
         description: true,
         status: true,
@@ -56,14 +106,19 @@ const getAllTasks = async (req, res) => {
 const getTaskById = async (req, res) => {
   try {
     const { id } = req.params;
+    const taskId = parseInt(id);
 
-    const task = await prisma.task.findFirst({
-      where: {
-        id: parseInt(id),
-        deleted: 0
-      },
+    const { authorized, task } = await checkTaskAccess(req.user.id, taskId, req.user.is_admin);
+
+    if (!authorized || !task) {
+      return Response.error(res, 'Not authorized to view this task or task not found', 403);
+    }
+
+    const fullTask = await prisma.task.findFirst({
+      where: { id: taskId, deleted: 0 },
       select: {
         id: true,
+        project_id: true,
         title: true,
         description: true,
         status: true,
@@ -77,11 +132,7 @@ const getTaskById = async (req, res) => {
       }
     });
 
-    if (!task) {
-      return Response.error(res, 'Task not found', 404);
-    }
-
-    return Response.success(res, task, 'Task retrieved successfully');
+    return Response.success(res, fullTask, 'Task retrieved successfully');
   } catch (error) {
     console.error('Get task error:', error);
     return Response.error(res, 'Failed to retrieve task', 500, error.message);
@@ -90,20 +141,47 @@ const getTaskById = async (req, res) => {
 
 // @desc    Create task
 // @route   POST /api/v1/tasks
-// @access  Private (Admin, Staff)
+// @access  Private (Admin, Project members)
 const createTask = async (req, res) => {
   try {
     // Validate request body
     const validatedData = createTaskSchema.parse(req.body);
 
+    // If project_id is provided, verify user is assigned to that project
+    if (validatedData.project_id) {
+      const project = await prisma.project.findUnique({
+        where: { id: validatedData.project_id }
+      });
+
+      if (!project || project.deleted === 1) {
+        return Response.error(res, 'Project not found', 404);
+      }
+
+      // Check if user is admin or project member
+      const isAdmin = req.user.is_admin;
+      const isProjectMember = await prisma.projectAssignment.findFirst({
+        where: {
+          project_id: validatedData.project_id,
+          user_id: req.user.id,
+          deleted: 0
+        }
+      });
+
+      if (!isAdmin && !isProjectMember) {
+        return Response.error(res, 'Not authorized to create tasks in this project', 403);
+      }
+    }
+
     const task = await prisma.task.create({
       data: {
         ...validatedData,
+        project_id: validatedData.project_id || null,
         created_by: req.user.id,
         due_date: validatedData.due_date ? new Date(validatedData.due_date) : null,
       },
       select: {
         id: true,
+        project_id: true,
         title: true,
         description: true,
         status: true,
@@ -136,27 +214,16 @@ const createTask = async (req, res) => {
 
 // @desc    Update task
 // @route   PUT /api/v1/tasks/:id
-// @access  Private (Admin, Assigner, Assignee)
+// @access  Private (Admin, Creator, Assignee, Project members)
 const updateTask = async (req, res) => {
   try {
     const { id } = req.params;
-    
-    const existingTask = await prisma.task.findFirst({
-      where: { id: parseInt(id), deleted: 0 },
-      select: { created_by: true, assigned_to: true }
-    });
+    const taskId = parseInt(id);
 
-    if (!existingTask) {
-      return Response.error(res, 'Task not found', 404);
-    }
+    const { authorized, task } = await checkTaskAccess(req.user.id, taskId, req.user.is_admin);
 
-    const userId = Number(req.user.id);
-    const creatorId = Number(existingTask.created_by);
-    const assigneeId = existingTask.assigned_to ? Number(existingTask.assigned_to) : null;
-    const isAdmin = req.user.is_admin === true;
-
-    if (userId !== creatorId && userId !== assigneeId && !isAdmin) {
-      return Response.error(res, 'Not authorized to update this task', 403);
+    if (!authorized || !task) {
+      return Response.error(res, 'Not authorized to update this task or task not found', 403);
     }
 
     // Validate request body
@@ -173,17 +240,30 @@ const updateTask = async (req, res) => {
     if (validatedData.assigned_to !== undefined) {
       updateData.assigned_to = validatedData.assigned_to;
     }
+    if (validatedData.project_id !== undefined) {
+      // Verify project exists if project_id is being updated
+      if (validatedData.project_id) {
+        const project = await prisma.project.findUnique({
+          where: { id: validatedData.project_id }
+        });
+        if (!project || project.deleted === 1) {
+          return Response.error(res, 'Project not found', 404);
+        }
+      }
+      updateData.project_id = validatedData.project_id || null;
+    }
 
     // Auto-set completed_at when status changes to completed
     if (validatedData.status === 'completed') {
       updateData.completed_at = new Date();
     }
 
-    const task = await prisma.task.update({
-      where: { id: parseInt(id) },
+    const updatedTask = await prisma.task.update({
+      where: { id: taskId },
       data: updateData,
       select: {
         id: true,
+        project_id: true,
         title: true,
         description: true,
         status: true,
@@ -197,7 +277,7 @@ const updateTask = async (req, res) => {
       }
     });
 
-    return Response.success(res, task, 'Task updated successfully');
+    return Response.success(res, updatedTask, 'Task updated successfully');
   } catch (error) {
     console.error('Update task error:', error);
     
@@ -219,27 +299,16 @@ const updateTask = async (req, res) => {
 
 // @desc    Update task status
 // @route   PATCH /api/v1/tasks/:id/status
-// @access  Private (Admin, Assigner, Assignee)
+// @access  Private (Admin, Creator, Assignee, Project members)
 const updateTaskStatus = async (req, res) => {
   try {
     const { id } = req.params;
-    
-    const existingTask = await prisma.task.findFirst({
-      where: { id: parseInt(id), deleted: 0 },
-      select: { created_by: true, assigned_to: true }
-    });
+    const taskId = parseInt(id);
 
-    if (!existingTask) {
-      return Response.error(res, 'Task not found', 404);
-    }
+    const { authorized, task } = await checkTaskAccess(req.user.id, taskId, req.user.is_admin);
 
-    const userId = Number(req.user.id);
-    const creatorId = Number(existingTask.created_by);
-    const assigneeId = existingTask.assigned_to ? Number(existingTask.assigned_to) : null;
-    const isAdmin = req.user.is_admin === true;
-
-    if (userId !== creatorId && userId !== assigneeId && !isAdmin) {
-      return Response.error(res, 'Not authorized to update task status', 403);
+    if (!authorized || !task) {
+      return Response.error(res, 'Not authorized to update task status or task not found', 403);
     }
 
     // Validate request body
@@ -256,11 +325,12 @@ const updateTaskStatus = async (req, res) => {
       updateData.completed_at = null;
     }
 
-    const task = await prisma.task.update({
-      where: { id: parseInt(id) },
+    const updatedTask = await prisma.task.update({
+      where: { id: taskId },
       data: updateData,
       select: {
         id: true,
+        project_id: true,
         title: true,
         description: true,
         status: true,
@@ -274,7 +344,7 @@ const updateTaskStatus = async (req, res) => {
       }
     });
 
-    return Response.success(res, task, 'Task status updated successfully');
+    return Response.success(res, updatedTask, 'Task status updated successfully');
   } catch (error) {
     console.error('Update task status error:', error);
     
@@ -296,34 +366,20 @@ const updateTaskStatus = async (req, res) => {
 
 // @desc    Delete task (soft delete)
 // @route   DELETE /api/v1/tasks/:id
-// @access  Private (Admin, Creator)
+// @access  Private (Admin, Creator, Assignee, Project members)
 const deleteTask = async (req, res) => {
   try {
     const { id } = req.params;
+    const taskId = parseInt(id);
 
-    // Check if user is admin, task creator, or assignee
-    const task = await prisma.task.findFirst({
-      where: {
-        id: parseInt(id),
-        deleted: 0
-      },
-      select: {
-        id: true,
-        created_by: true,
-        assigned_to: true,
-      }
-    });
+    const { authorized } = await checkTaskAccess(req.user.id, taskId, req.user.is_admin);
 
-    if (!task) {
-      return Response.error(res, 'Task not found', 404);
-    }
-
-    if (req.user.id !== task.created_by && req.user.id !== task.assigned_to && !req.user.is_admin) {
-      return Response.error(res, 'Not authorized to delete this task', 403);
+    if (!authorized) {
+      return Response.error(res, 'Not authorized to delete this task or task not found', 403);
     }
 
     await prisma.task.update({
-      where: { id: parseInt(id) },
+      where: { id: taskId },
       data: { deleted: 1 }
     });
 

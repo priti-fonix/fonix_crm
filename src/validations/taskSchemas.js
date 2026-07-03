@@ -10,6 +10,12 @@ const createTaskSchema = z.object({
     .min(1, 'Title is required')
     .max(255, 'Title must not exceed 255 characters'),
   
+  project_id: z.number()
+    .int()
+    .positive('Project ID must be positive')
+    .optional()
+    .nullable(),
+  
   description: z.string()
     .max(1000, 'Description must not exceed 1000 characters')
     .optional()
@@ -37,6 +43,12 @@ const updateTaskSchema = z.object({
     .min(1, 'Title is required')
     .max(255, 'Title must not exceed 255 characters')
     .optional(),
+  
+  project_id: z.number()
+    .int()
+    .positive('Project ID must be positive')
+    .optional()
+    .nullable(),
   
   description: z.string()
     .max(1000, 'Description must not exceed 1000 characters')

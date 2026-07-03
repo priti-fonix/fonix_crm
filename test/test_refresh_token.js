@@ -1,23 +1,14 @@
 /**
  * test_refresh_token.js
  * ─────────────────────
- * Full lifecycle test for the Access Token + Refresh Token auth system.
- *
- * Tests:
- *  1. Signup  → receives access_token + refresh_token
- *  2. Use access_token on a protected route  → 200 OK
- *  3. Call /auth/refresh with refresh_token  → new access_token + new refresh_token
- *  4. Use NEW access_token on protected route → 200 OK
- *  5. Logout (revoke refresh token)
- *  6. Try /auth/refresh again with old token → 401 Unauthorized
- *  7. Try accessing protected route with no token → 401
+ * Full lifecycle test for the Access Token + Refresh Token auth system (Cookie-based).
  */
 
 const http = require('http');
 
 // ── helpers ──────────────────────────────────────────────────────────────────
 
-function request(method, path, body, token) {
+function request(method, path, body, token, cookieStr) {
   return new Promise((resolve, reject) => {
     const payload = body ? JSON.stringify(body) : null;
 
@@ -30,6 +21,7 @@ function request(method, path, body, token) {
         'Content-Type': 'application/json',
         ...(payload && { 'Content-Length': Buffer.byteLength(payload) }),
         ...(token && { Authorization: `Bearer ${token}` }),
+        ...(cookieStr && { Cookie: cookieStr }),
       },
     };
 
@@ -38,9 +30,9 @@ function request(method, path, body, token) {
       res.on('data', (chunk) => (data += chunk));
       res.on('end', () => {
         try {
-          resolve({ status: res.statusCode, body: JSON.parse(data) });
+          resolve({ status: res.statusCode, body: JSON.parse(data), headers: res.headers });
         } catch {
-          resolve({ status: res.statusCode, body: data });
+          resolve({ status: res.statusCode, body: data, headers: res.headers });
         }
       });
     });
@@ -49,6 +41,16 @@ function request(method, path, body, token) {
     if (payload) req.write(payload);
     req.end();
   });
+}
+
+function getRefreshTokenFromCookie(setCookieHeader) {
+  if (!setCookieHeader) return null;
+  const cookies = Array.isArray(setCookieHeader) ? setCookieHeader : [setCookieHeader];
+  for (const cookie of cookies) {
+    const match = cookie.match(/^refresh_token=([^;]+)/);
+    if (match) return match[1];
+  }
+  return null;
 }
 
 function log(label, status, body) {
@@ -77,7 +79,7 @@ async function runTests() {
   console.log(' FonixCRM — Refresh Token Lifecycle Test Suite ');
   console.log('═══════════════════════════════════════════════\n');
 
-  let access_token, refresh_token;
+  let access_token, refresh_token, cookie_str;
 
   // ── Test 1: Signup ─────────────────────────────────────────────────────────
   console.log('── Test 1: Signup ──────────────────────────────');
@@ -92,11 +94,13 @@ async function runTests() {
   log('Signup', signup.status, signup.body);
   assert(signup.status === 201, 'Signup returns 201');
   assert(signup.body.data?.access_token,  'Response includes access_token');
-  assert(signup.body.data?.refresh_token, 'Response includes refresh_token');
-  assert(!signup.body.data?.token,        'Old "token" field is gone');
+  assert(!signup.body.data?.refresh_token, 'Response does NOT include refresh_token in body');
+  
+  refresh_token = getRefreshTokenFromCookie(signup.headers['set-cookie']);
+  assert(refresh_token !== null, 'Response sets refresh_token cookie');
 
   access_token  = signup.body.data.access_token;
-  refresh_token = signup.body.data.refresh_token;
+  cookie_str = `refresh_token=${refresh_token}`;
 
   // ── Test 2: Access protected route with access token ───────────────────────
   console.log('\n── Test 2: Protected route with access_token ───');
@@ -106,18 +110,21 @@ async function runTests() {
 
   // ── Test 3: Refresh → get new token pair ───────────────────────────────────
   console.log('\n── Test 3: POST /auth/refresh ──────────────────');
-  const refreshRes = await request('POST', '/api/v1/auth/refresh', { refresh_token });
+  const refreshRes = await request('POST', '/api/v1/auth/refresh', null, null, cookie_str);
   log('POST /auth/refresh', refreshRes.status, refreshRes.body);
   assert(refreshRes.status === 200, 'Refresh returns 200');
   assert(refreshRes.body.data?.access_token,  'New access_token issued');
-  assert(refreshRes.body.data?.refresh_token, 'New refresh_token issued (rotation)');
+  assert(!refreshRes.body.data?.refresh_token, 'New refresh_token is NOT in body');
+  
+  const new_refresh_token = getRefreshTokenFromCookie(refreshRes.headers['set-cookie']);
+  assert(new_refresh_token !== null, 'New refresh_token cookie was set');
   assert(
-    refreshRes.body.data.refresh_token !== refresh_token,
+    new_refresh_token !== refresh_token,
     'Refresh token was rotated (different from original)'
   );
 
   const new_access_token  = refreshRes.body.data.access_token;
-  const new_refresh_token = refreshRes.body.data.refresh_token;
+  const new_cookie_str = `refresh_token=${new_refresh_token}`;
 
   // ── Test 4: Use the NEW access token on a protected route ─────────────────
   console.log('\n── Test 4: Protected route with NEW access_token ');
@@ -127,19 +134,21 @@ async function runTests() {
 
   // ── Test 5: Old refresh token is now invalid (rotation) ───────────────────
   console.log('\n── Test 5: Old refresh token rejected (already rotated) ──');
-  const oldRefresh = await request('POST', '/api/v1/auth/refresh', { refresh_token });
+  const oldRefresh = await request('POST', '/api/v1/auth/refresh', null, null, cookie_str);
   log('POST /auth/refresh with OLD token', oldRefresh.status, oldRefresh.body);
   assert(oldRefresh.status === 401, 'Old refresh_token correctly rejected after rotation');
 
   // ── Test 6: Logout ─────────────────────────────────────────────────────────
   console.log('\n── Test 6: POST /auth/logout ───────────────────');
-  const logoutRes = await request('POST', '/api/v1/auth/logout', { refresh_token: new_refresh_token });
+  const logoutRes = await request('POST', '/api/v1/auth/logout', null, null, new_cookie_str);
   log('POST /auth/logout', logoutRes.status, logoutRes.body);
   assert(logoutRes.status === 200, 'Logout returns 200');
+  console.log('      logout set-cookie headers:', logoutRes.headers['set-cookie']);
+  assert(logoutRes.headers['set-cookie'] && (logoutRes.headers['set-cookie'][0].includes('Max-Age=0') || logoutRes.headers['set-cookie'][0].includes('expires=') || logoutRes.headers['set-cookie'][0].includes('1970')), 'Logout cleared the cookie');
 
   // ── Test 7: Refresh after logout → 401 ────────────────────────────────────
   console.log('\n── Test 7: Refresh after logout → 401 ─────────');
-  const afterLogout = await request('POST', '/api/v1/auth/refresh', { refresh_token: new_refresh_token });
+  const afterLogout = await request('POST', '/api/v1/auth/refresh', null, null, new_cookie_str);
   log('POST /auth/refresh after logout', afterLogout.status, afterLogout.body);
   assert(afterLogout.status === 401, 'Refresh correctly rejected after logout');
 
@@ -149,7 +158,7 @@ async function runTests() {
   log('GET /users without token', noToken.status, noToken.body);
   assert(noToken.status === 401, 'Protected route returns 401 without token');
 
-  // ── Test 9: Login → also returns access_token + refresh_token ─────────────
+  // ── Test 9: Login → returns access_token in body and refresh_token in cookie
   console.log('\n── Test 9: Login response shape ────────────────');
   const loginRes = await request('POST', '/api/v1/auth/login', {
     email: testEmail, password: 'Test@1234'
@@ -157,8 +166,8 @@ async function runTests() {
   log('POST /auth/login', loginRes.status, loginRes.body);
   assert(loginRes.status === 200, 'Login returns 200');
   assert(loginRes.body.data?.access_token,  'Login response has access_token');
-  assert(loginRes.body.data?.refresh_token, 'Login response has refresh_token');
-  assert(!loginRes.body.data?.token,        'Login response does NOT have old "token" field');
+  assert(!loginRes.body.data?.refresh_token, 'Login response does NOT have refresh_token in body');
+  assert(getRefreshTokenFromCookie(loginRes.headers['set-cookie']) !== null, 'Login response has refresh_token in cookie');
 
   // ── Summary ────────────────────────────────────────────────────────────────
   console.log('\n═══════════════════════════════════════════════');

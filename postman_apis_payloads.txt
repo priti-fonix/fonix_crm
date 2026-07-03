@@ -186,7 +186,99 @@ Base URL: /api/v1 (Based on controllers' typical base path mapping)
    - Payload: None
 
 4. Resend Verification (Testing Endpoint)
+    - Method: GET
+    - Endpoint: /api/v1/verification/resend
+    - Access: Public
+    - Payload: None
+
+--- PROJECTS ---
+* Note: All endpoints require Authentication token (Bearer Token)
+* Note: Admin access only
+
+1. Get All Projects
    - Method: GET
-   - Endpoint: /api/v1/verification/resend
-   - Access: Public
+   - Endpoint: /api/v1/projects
+   - Access: Admin only
+   - Query Parameters (Optional): type, status, client_id
+   - Payload: None
+
+2. Get Project By ID
+   - Method: GET
+   - Endpoint: /api/v1/projects/:id
+   - Access: Admin only
+   - Payload: None
+
+3. Create Project
+   - Method: POST
+   - Endpoint: /api/v1/projects
+   - Access: Admin only
+   - Payload:
+     {
+       "title": "TanaBana",
+       "type": "project", // optional, enum: 'project', 'training', default "project"
+       "client_name": "Pranav", // optional (client name as text, no database lookup)
+       "start_date": "2025-02-27T00:00:00.000Z", // optional (ISO 8601 datetime string)
+       "deadline": "2025-10-16T23:59:59.000Z", // optional (ISO 8601 datetime string)
+       "progress": "hundred", // optional, enum: 'zero', 'twenty_five', 'fifty', 'seventy_five', 'hundred', default "zero"
+       "status": "completed" // optional, enum: 'open', 'completed', default "open"
+     }
+
+4. Update Project
+   - Method: PUT
+   - Endpoint: /api/v1/projects/:id
+   - Access: Admin only
+   - Payload:
+     {
+       "title": "TanaBana Updated", // optional
+       "type": "training", // optional, enum: 'project', 'training'
+       "client_name": "Pranav", // optional (client name as text, stored directly)
+       "start_date": "2025-03-01T00:00:00.000Z", // optional
+       "deadline": "2025-11-30T23:59:59.000Z", // optional
+       "progress": "fifty", // optional, enum: 'zero', 'twenty_five', 'fifty', 'seventy_five', 'hundred'
+       "status": "open" // optional, enum: 'open', 'completed'
+     }
+   - Note: Setting progress to 'hundred' automatically sets status to 'completed'
+
+5. Delete Project
+   - Method: DELETE
+   - Endpoint: /api/v1/projects/:id
+   - Access: Admin only
+   - Payload: None
+   - Note: Performs soft delete
+
+--- PROJECT ASSIGNMENTS ---
+* Note: All endpoints require Authentication token (Bearer Token)
+* Note: Admin access only
+
+1. Assign User(s) to Project
+   - Method: POST
+   - Endpoint: /api/v1/projects/:id/assign
+   - Access: Admin only
+   - Payload (assign single user):
+     {
+       "user_id": 1
+     }
+   - Payload (assign multiple users):
+     {
+       "user_ids": [1, 2, 3]
+     }
+
+2. Remove User(s) from Project
+   - Method: DELETE
+   - Endpoint: /api/v1/projects/:id/assign
+   - Access: Admin only
+   - Payload (remove single user):
+     {
+       "user_id": 1
+     }
+   - Payload (remove multiple users):
+     {
+       "user_ids": [1, 2, 3]
+     }
+   - Note: Performs soft delete
+
+3. Get All Users Assigned to Project
+   - Method: GET
+   - Endpoint: /api/v1/projects/:id/assignments
+   - Access: Admin only
    - Payload: None
